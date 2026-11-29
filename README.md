@@ -1,8 +1,8 @@
 # sbt-snx
 
-sbt-snx is an sbt 2.x plugin for Scala Native projects, Scala 3 only. It drives the Scala Native toolchain directly and
-models the native target - the OS/arch you build for and the toolchain's resolved C library or ABI - as build settings
-and tasks.
+sbt-snx is an sbt plugin for Scala Native projects, for sbt 2.1 or later and Scala 3 only. It drives the Scala Native
+toolchain directly and models the native target - the OS/arch you build for and the toolchain's resolved C library or
+ABI - as build settings and tasks.
 
 > **Status:** pre-release and under active development. The API is not yet stable.
 
@@ -235,9 +235,8 @@ and caching on that commit, so moving a branch or force-moving a tag rebuilds - 
 pin one for a network-free, fully reproducible build. Builds are cached locally, keyed on the source (a `local`
 directory's content hash, or a `git` origin's resolved commit; when the remote is unreachable the cache falls back to
 the ref), the configuration, and the resolved toolchain. Each build of a library has its own directory under
-`target/snx/vendored`, named by what it was built from, so a changed library is relinked; earlier builds stay there
-until `clean`. The build runs in a normal toolchain environment, so a CMakeLists using `find_package` or a toolchain
-file behaves as it does standalone.
+`target/snx/vendored`, and earlier builds stay there until `clean`. The build runs in a normal toolchain environment,
+so a CMakeLists using `find_package` or a toolchain file behaves as it does standalone.
 
 `cmake(targets*)` configures the project, builds `targets` (none builds the project's default), installs it into a
 staging prefix, and links **every** library the install writes there, so a multi-library project (brotli installs
@@ -309,13 +308,13 @@ share one archive), and what it names is not read. Pass a file or directory whos
 `File`, an `arg"..."` part or a `Matching` - `arg"-include$header"`, not `s"-include$header"` - and it is keyed by its
 content, wherever it is. A directory is keyed by the files beneath it, leaving out hidden directories and sbt's `target`
 beneath it, as a `Matching` over the project does; passing `target` itself, which holds the library's own staging, fails
-with `InputHoldsStaging`, so pass the directory beneath it the build reads. Every file passed is hashed on every build;
-only a step's program, outside the build, is hashed again only when its size, modification time or (Linux, macOS) change
-time moves. What a file refers to inside its content (a response file's flags, a header's `#include`s, a Makefile's
-`include`s) is not followed; pass those files too. `ctx.jobs` runs as the host's processor count and keys alike on every
-host; write it with `arg"..."`, since `s"..."` around it fails the build. The recipe is computed on every build before a
-Git source is fetched, so it names the files it uses rather than listing or reading the source; one that does fails with
-`RecipeChanged` or `RecipeFailed`. Each failure names its library.
+with `InputHoldsStaging`, so pass the directory beneath it the build reads. Every file passed is hashed on every build,
+except a step's program from outside the build, which is hashed again only when its size or modification time changes,
+or on Linux and macOS its change time or inode. What a file refers to inside its content (a response file's flags, a
+header's `#include`s, a Makefile's `include`s) is not followed; pass those files too. `ctx.jobs` runs as the host's
+processor count and keys alike on every host; write it with `arg"..."`, since `s"..."` around it fails the build. The
+recipe is computed on every build before a Git source is fetched, so it names the files it uses rather than listing or
+reading the source; one that does fails with `RecipeChanged` or `RecipeFailed`.
 
 ### Caching vendored builds in CI
 
@@ -418,11 +417,10 @@ This expands into a JVM subproject (`core`) and a Scala Native subproject (`core
 `nativePlatform`'s overloads, also taking `axisValues` and either `settings` or a `configure: Project => Project` for
 per-row configuration, so a build can migrate from the official plugin by replacing `nativePlatform` with `snxPlatform`.
 
-The row is on `SNX.axis`, not `VirtualAxis.native`: from sbt 2.1 the matrix enables the official plugin on every row of
-that axis. Its subproject id and source directories are a native row's all the same. Find a matrix's sbt-snx row with
-`snxNative` where you would use the matrix's `native` - `.dependsOn(core.snxNative("3.10.1"))` - and select it by
-`SNX.axis` in `defaultAxes` or `configurePlatforms`. A matrix that depends on another resolves its sbt-snx rows on either
-sbt line.
+The row is on `SNX.axis`, not `VirtualAxis.native`: sbt's matrix enables the official plugin on every row of that axis.
+Its subproject id and source directories are a native row's all the same. Find a matrix's sbt-snx row with `snxNative`
+where you would use the matrix's `native` - `.dependsOn(core.snxNative("3.10.1"))` - and select it by `SNX.axis` in
+`defaultAxes` or `configurePlatforms`. A matrix that depends on another resolves its sbt-snx rows.
 
 ## License
 

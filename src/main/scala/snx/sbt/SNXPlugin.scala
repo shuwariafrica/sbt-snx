@@ -582,8 +582,9 @@ object SNXPlugin extends AutoPlugin:
     )
 
   // As `nativeLogger`, but retaining what the toolchain reports. Scala Native raises a failed link as
-  // `BuildException("Failed to link ...")` (`LLVM.scala:165 @ 0.5.12`), which names the output rather than the cause;
-  // the linker's own diagnosis reaches the logger instead. Retaining it is what lets a link failure be attributed.
+  // `BuildException("Failed to link ...")` (Scala Native 0.5.13's `LLVM.scala`), which names the output rather than
+  // the cause; the linker's own diagnosis reaches the logger instead. Retaining it is what lets a link failure be
+  // attributed.
   //
   // The severity a diagnosis arrives at is NOT a reliable guide, so every level above debug is retained: Scala Native
   // routes the linker's stdout to info and its stderr to error, and which stream carries a fatal error is the
@@ -762,7 +763,7 @@ object SNXPlugin extends AutoPlugin:
     cache: BuildWideCacheConfiguration,
     converter: FileConverter,
     log: Logger): (Artefacts, Boolean) =
-    // What identifies the build to its backend, for the library named `name` under `staging`.
+    // The backend's view of this library's build, staged under `staging` as `name`.
     def vendoring(name: String) =
       Backend.Vendoring(named, Seq(rootBase, projectBase).distinct, targets(rootBase, projectBase, projectTarget), new File(staging, name))
     // Refused from the path alone, so a project directory outside the source fails before any fetch or digest.
@@ -800,7 +801,6 @@ object SNXPlugin extends AutoPlugin:
           val clones = new File(staging, "clones")
           val commit = resolveGitCommit(uri, ref, log)
           val name = s"git-${Hash.trimHashString(s"$uri@$commit", 8)}"
-          // The source, fetched on a miss only.
           def fetched(): Unit =
             val _ = fetch(uri, commit, clones, log)
           cachedBuild(
@@ -828,9 +828,9 @@ object SNXPlugin extends AutoPlugin:
     end try
   end buildVendored
 
-  // Build `backend` for `runtime`, cached per library: `locate` resolves the source on a miss only, and the key
-  // combines `sourceId`, toolchainId, and `backend.cacheKey`. Returns the artefacts and whether they were built this
-  // run (false = served from the cache). CacheLevelTag.Local - a compiled archive is not portable.
+  // Build `backend` for `runtime`, cached per library: `locate` makes the source present at `location`, on a miss
+  // only, and the key combines `sourceId`, toolchainId, and `backend.cacheKey`. Returns the artefacts and whether they
+  // were built this run (false = served from the cache). CacheLevelTag.Local - a compiled archive is not portable.
   private def cachedBuild(
     name: String,
     backend: Backend,
@@ -921,9 +921,9 @@ object SNXPlugin extends AutoPlugin:
   private[sbt] def targets(rootBase: File, projectBase: File, projectTarget: File): Seq[File] =
     (Seq(new File(rootBase, "target"), new File(projectBase, "target"), projectTarget) ++ metaBuildTargets(rootBase)).distinct
 
-  // Each meta-build's target under `build`: sbt compiles a loaded build's .sbt files into its `project/target`
-  // (`BuildPaths.evalOutputDirectory`), and loads `project` as a further build while it holds anything but its
-  // `target` (`Load.hasDefinition`), so a reload rewrites `project/target`, `project/project/target`, and on down.
+  // Each meta-build's target under `build`: sbt compiles a loaded build's .sbt files into its `project/target`, and
+  // loads `project` as a further build while it holds anything but its `target`, so a reload rewrites
+  // `project/target`, `project/project/target`, and on down.
   private def metaBuildTargets(build: File): List[File] =
     val meta = new File(build, "project")
     val loaded = Option(meta.listFiles).exists(_.exists(_.nn.getName != "target"))
@@ -934,17 +934,16 @@ object SNXPlugin extends AutoPlugin:
     val inProject = new File(projectBase, directory)
     if inProject.isDirectory then inProject else new File(rootBase, directory)
 
-  // Stage the worktree of `uri` at `commit` under `clones`, reusing a completed staging (`materialise`). Only the pinned commit is
-  // fetched (`--depth 1` - the referenced tree, not the whole history), falling back to a full clone when a remote
-  // rejects fetching a bare commit. The repository is kept in a sibling directory of the worktree rather than inside
-  // it, so a backend is handed checked-out sources alone: git's automatic maintenance detaches and goes on rewriting
-  // the object store after `git fetch` has returned, and a backend walking a worktree with a repository inside it then
-  // reads files that were enumerated and deleted before it reached them. The window is git's, not any one
-  // filesystem's; a filesystem with slow metadata operations only widens it far enough to hit on every cold build.
   // The worktree `fetch` stages `uri` at `commit` into, known before the fetch runs.
   private def worktree(uri: String, commit: String, clones: File): File =
     new File(new File(clones, Hash.trimHashString(s"$uri@$commit", 8)), "source")
 
+  // Stage the worktree of `uri` at `commit` under `clones`, reusing a completed staging (`materialise`). Only the
+  // pinned commit is fetched (`--depth 1` - the referenced tree, not the whole history), falling back to a full clone
+  // when a remote rejects fetching a bare commit. The repository is kept in a sibling directory of the worktree rather
+  // than inside it, so a backend is handed checked-out sources alone: git's automatic maintenance detaches and goes on
+  // rewriting the object store after `git fetch` has returned, and a backend walking a worktree with a repository
+  // inside it then reads files that were enumerated and deleted before it reached them.
   private def fetch(uri: String, commit: String, clones: File, log: Logger): File =
     val worktree = SNXPlugin.worktree(uri, commit, clones)
     val staging = worktree.getParentFile.nn

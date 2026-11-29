@@ -141,7 +141,6 @@ expectUnreadable := Def.uncached {
   }
 }
 
-// A local repository, made offline, whose tag v1 holds the answer source.
 val setupRepo = taskKey[Unit]("create a local git repo holding the answer sources at tag v1")
 setupRepo := {
   val repo = baseDirectory.value / "answer-repo"

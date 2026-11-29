@@ -62,10 +62,9 @@ object SNXError:
     */
   final case class InputUnreadable(message: String) extends SNXError(message)
 
-  /** A directory a `command` recipe passes - as a `File` (an argument, an environment value or a copy's source), an
-    * `arg` part or a `Matching`, as written or through a link - that holds the library's own staging inside sbt's
-    * `target` - the target itself, or a directory in it above the staging - whose content is what the build writes, so
-    * it cannot key the build; the recipe passes the directory beneath it that the build reads.
+  /** A directory a `command` recipe passes - as a `File`, an `arg` part or a `Matching`, directly or through a link -
+    * that holds the library's own staging: sbt's `target`, or a directory in it above the staging. Its content is what
+    * the build writes, so it cannot key the build; pass the directory beneath it that the build reads.
     */
   final case class InputHoldsStaging(message: String) extends SNXError(message)
 
@@ -129,10 +128,8 @@ object SNXError:
   /** `Test / fork` set on a Scala Native project - a native test binary must run in-process. */
   final case class TestForkUnsupported(message: String) extends SNXError(message)
 
-  // `error` naming the vendored library it arose in, for a backend whose own messages do not: its message, after the
-  // `snx: ` that begins it, opens with the library.
+  // `error` with its message naming `library`, for a backend whose own messages do not.
   private[snx] def forLibrary(library: String, error: SNXError): SNXError =
-    // A message already naming this library is left as it is, so an error named where it arose is not named twice.
     def named(message: String): String =
       val prefix = s"snx: vendored library '$library': "
       if message.startsWith(prefix) then message else s"$prefix${message.stripPrefix("snx: ")}"

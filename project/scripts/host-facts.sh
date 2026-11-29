@@ -2,20 +2,21 @@
 # Targets: bash 5 on CI's Linux runners (Ubuntu), and locally on a Linux host with docker. Prints what a Scala Native
 # binary's start-up depends on here: the kernel and its signal-stack configuration, the CPU's vector and tile features,
 # and the kernel's minimum signal stack; then, inside DOCKER_IMAGE when it is set (the container run-sbt.sh starts sbt
-# in), that libc's SIGSTKSZ and whether sigaltstack accepts a stack of that size. It reports what it finds and fails
-# only when it cannot run.
+# in), that libc's signal-stack sizes and whether sigaltstack accepts the size Scala Native asks for. It reports what
+# it finds and fails only when it cannot run.
 set -euo pipefail
 shopt -s inherit_errexit
 unset CDPATH
 
-# A program that sizes an alternate signal stack the way Scala Native 0.5.12 does (SIGSTKSZ) and asks the kernel for it,
-# then for 64 KiB.
+# Asks for an alternate signal stack at Scala Native's size, the larger of SIGSTKSZ and sysconf(_SC_SIGSTKSZ), and at
+# 64 KiB.
 readonly PROBE_SOURCE='#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/auxv.h>
+#include <unistd.h>
 #ifndef AT_MINSIGSTKSZ
 #define AT_MINSIGSTKSZ 51
 #endif
@@ -27,9 +28,15 @@ static void ask(size_t size) {
   else printf("container: sigaltstack(%zu) refused: %s\n", size, strerror(errno));
 }
 int main(void) {
-  printf("container: SIGSTKSZ %ld, MINSIGSTKSZ %ld, AT_MINSIGSTKSZ %lu\n", (long)SIGSTKSZ, (long)MINSIGSTKSZ,
-         getauxval(AT_MINSIGSTKSZ));
-  ask(SIGSTKSZ);
+  size_t size = (size_t)SIGSTKSZ;
+  long runtime = -1;
+#ifdef _SC_SIGSTKSZ
+  runtime = sysconf(_SC_SIGSTKSZ);
+  if (runtime > 0 && (size_t)runtime > size) size = (size_t)runtime;
+#endif
+  printf("container: SIGSTKSZ %ld, MINSIGSTKSZ %ld, sysconf(_SC_SIGSTKSZ) %ld, AT_MINSIGSTKSZ %lu\n", (long)SIGSTKSZ,
+         (long)MINSIGSTKSZ, runtime, getauxval(AT_MINSIGSTKSZ));
+  ask(size);
   ask(65536);
   return 0;
 }'
@@ -47,8 +54,7 @@ host_facts() {
   else
     printf 'host: %s is not readable\n' "${config}"
   fi
-  # x86 names its model and lists `flags`; arm64 names an implementer and part and lists `Features`. The features are
-  # what grows the signal frame on each: AVX-512 and the AMX tiles behind XFD, or SVE and SME.
+  # The features that grow the signal frame: AVX-512 and the AMX tiles behind XFD on x86, SVE and SME on arm64.
   case "${machine}" in
     x86_64) features=(avx512f amx_tile amx_int8 amx_bf16 xfd) ;;
     aarch64 | arm64) features=(sve sve2 sme) ;;

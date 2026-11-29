@@ -108,7 +108,6 @@ class RecipeSuite extends munit.FunSuite:
   private def refused[E <: SNXError](value: => Any)(using tag: scala.reflect.ClassTag[E]): E =
     intercept[E](value)
 
-  // Refused with `E`, its message naming the library.
   private def refusedNaming[E <: SNXError](value: => Any)(using tag: scala.reflect.ClassTag[E]): Unit =
     assert(clue(intercept[E](value).getMessage).contains("vendored library 'lib'"))
 
@@ -187,7 +186,6 @@ class RecipeSuite extends munit.FunSuite:
     write(patch, "patch 1")
     assertEquals(key(knobs), before)
 
-  // A path written in text is keyed as text, never by what it names; the same file as an arg part is keyed by content.
   test("a file named in a String or an environment value is keyed as the text, and as an arg part by its content"):
     val header = written(base / "boundary/config.h", "#define A 1\n")
     val inText =
@@ -446,8 +444,8 @@ class RecipeSuite extends munit.FunSuite:
     pinned.setLastModified(1000000L)
     assertNotEquals(keyOf(Recipe(Step.run(pinned))), before)
 
-  // The rules the program memo rests on, through their seams, with the stamp Windows gives (no change time, no file
-  // key), so each holds on every host as it does there.
+  // The program-digest rules under the stamp Windows gives (no change time, no file key), so each holds on every host
+  // as it does there.
   private val windowsStamps = (path: Path) => Backend.stamp(path).copy(change = "", key = "")
   private def keyOn(recipe: Recipe, programs: Backend.ProgramDigests): Seq[String] =
     Backend.recipeKey(recipe, main, vendoring, programs, windowsStamps)
@@ -509,7 +507,7 @@ class RecipeSuite extends munit.FunSuite:
     assertEquals(listed(Matching(at.dir, "target/gen/**/*.h"), at.targets), Seq("deep.h"))
 
   // A directory in target holding this library's own staging cannot key the build, by any route; one above target, or
-  // one in target beside the staging, keys as before.
+  // one in target beside the staging, is keyed normally.
   private val stagedRoot = base / "tgtproject"
   private val staged = stagedRoot / "tgt/out/snx/vendored/main/lib"
   private val stagedVendoring = Backend.Vendoring("lib", Seq(base), Seq(stagedRoot / "tgt"), staged)
@@ -614,8 +612,6 @@ class RecipeSuite extends munit.FunSuite:
     val _ = stagedKey(Recipe().includes(tgt))
     val _ = stagedKey(Recipe().libraries(Matching(tgt, "*.a")))
 
-  // Every meta-build's target: sbt compiles each loaded build's .sbt files into its `project/target`, and loads
-  // `project` as a further build while it holds anything but its `target`.
   test("sbt's targets include each meta-build level's, as deep as sbt loads one"):
     val build = mkdirs(base / "metabuild")
     write(build / "project/plugins.sbt", "")

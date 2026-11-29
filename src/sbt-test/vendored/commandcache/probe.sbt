@@ -21,7 +21,6 @@ expectBuilt := Def.uncached {
 def linkedArchive(config: String): File =
   "[^\\s,()\\[\\]]+(?:libanswer\\.a|answer\\.lib)".r.findFirstIn(config).map(file).getOrElse(sys.error(s"no answer archive in $config"))
 
-// A hit: the archive linked is present, and its staging holds no object compiled this run.
 def cached(config: String): Unit = {
   val archive = linkedArchive(config)
   assert(archive.isFile, s"the linked archive $archive is absent")

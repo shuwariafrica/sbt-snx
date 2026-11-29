@@ -1,7 +1,6 @@
 import scala.scalanative.unsafe.*
 
-// snx_glue lives in src/main/resources/scala-native/glue.c, which #includes the vendored answer.h and calls snx_answer
-// from libanswer - built by a recipe out of the sources a Git origin staged.
+// snx_glue lives in src/main/resources/scala-native/glue.c.
 @extern object glue:
   def snx_glue(): CInt = extern
 
