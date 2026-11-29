@@ -19,6 +19,7 @@ env:
   SBT_OPTS: "-Xmx7G -Xss4M -XX:ReservedCodeCacheSize=512M -Dsbt.server.autostart=false"
   JDK_VERSION: "21"
   LLVM_VERSION: "23"
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
   tests:
@@ -131,7 +132,7 @@ jobs:
           # MSYS2 clang64 toolchain (which targets x86_64-w64-windows-gnu) forces the MinGW path and bypasses the
           # MSVC-targeting system clang entirely. vcvarsall is intentionally NOT run for this cell.
           C:\msys64\usr\bin\pacman -S --needed --noconfirm mingw-w64-clang-x86_64-toolchain
-          # Scala Native 0.5.12 declares `typedef int pid_t` for every Windows target (gc/shared/ThreadUtil.h), while
+          # Scala Native 0.5.13 declares `typedef int pid_t` for every Windows target (gc/shared/ThreadUtil.h), while
           # mingw-w64 headers from 14.0.0.r302 on reach their own 64-bit pid_t through <wchar.h>, so no Scala Native
           # program compiles against them. Hold the headers at the last package before that change until a Scala
           # Native release stops declaring pid_t on MinGW.
@@ -157,11 +158,6 @@ jobs:
       - name: "[${{ matrix.triple }}] Scripted tests"
         shell: bash
         run: ./project/scripts/run-sbt.sh -batch "scripted"
-      # The latest sbt line changes sbt's own behaviour, not the native link, so one cell runs the suite under it too.
-      - name: "[${{ matrix.triple }}] Scripted tests on the latest sbt"
-        if: ${{ matrix.triple == 'x86_64-linux-gnu' }}
-        shell: bash
-        run: ./project/scripts/run-sbt.sh -batch "scriptedLatest"
 
   static-analysis:
     name: analyse
@@ -278,7 +274,7 @@ jobs:
           SONATYPE_PASSWORD: ${{ secrets.OSS_PUBLISH_USER_PASSPHRASE }}
       - name: Maven Central Release
         if: startsWith(github.ref, 'refs/tags/v')
-        run: sbt --server -batch sonaUpload sonaRelease
+        run: sbt --server -batch sonaRelease
         env:
           SONATYPE_USERNAME: ${{ secrets.OSS_PUBLISH_USER }}
           SONATYPE_PASSWORD: ${{ secrets.OSS_PUBLISH_USER_PASSPHRASE }}

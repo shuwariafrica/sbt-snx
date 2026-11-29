@@ -4,11 +4,9 @@ scalaVersion := sys.props("scala.version")
 
 SNX.deliverable := Executable
 
-// A vendored Git source built from a recipe that copies the staged worktree - a walk of every file in it - and
-// compiles the copy. A repository staged inside the worktree is rewritten by git's detached automatic maintenance
-// after the fetch returns, so a walk of it races files enumerated and then deleted; the copy is that walk, kept because
-// it is the operation that fails in the field, and checkWorktree asserts the worktree holds no repository. The
-// repository is made offline by setupRepo; its file URI comes from Path.toUri, well-formed on every OS.
+// The recipe copies the whole staged worktree, the walk that would race git's background maintenance were the
+// repository staged inside it; checkWorktree asserts it is not. The repository's file URI comes from Path.toUri,
+// well-formed on every OS.
 SNX.libraries += {
   val repository = (target.value / "answer-repo").toPath.toUri.toString
   NativeLibrary(

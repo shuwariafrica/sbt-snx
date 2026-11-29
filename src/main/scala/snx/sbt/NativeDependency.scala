@@ -18,6 +18,7 @@
 package snx.sbt
 
 import sbt.librarymanagement.Configuration
+import sbt.librarymanagement.DependencyBuilders.OrganizationArtifactName
 import sbt.librarymanagement.ModuleID
 
 import scala.annotation.targetName
@@ -43,7 +44,7 @@ final case class NativeDependency private[sbt] (module: ModuleID, classified: Bo
   @targetName("configurations")
   def %(configurations: String): NativeDependency = copy(module = module.withConfigurations(Some(configurations)))
 
-  def exclude(org: String, name: String): NativeDependency = copy(module = module.exclude(org, name))
+  def exclude(rule: OrganizationArtifactName): NativeDependency = copy(module = module.exclude(rule))
   def intransitive(): NativeDependency = copy(module = module.intransitive())
   def changing(): NativeDependency = copy(module = module.changing())
   def force(): NativeDependency = copy(module = module.force())

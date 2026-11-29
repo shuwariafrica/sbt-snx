@@ -4,13 +4,9 @@ scalaVersion := sys.props("scala.version")
 
 SNX.deliverable := Executable
 
-// A vendored library built from a recipe: the plugin runs clang and an archiver, no CMake, so it builds on every
-// toolchain, MinGW included. It compiles vendor/answer into two archives - libanswer, whose snx_answer calls
-// snx_answer_base in libbase - and names libbase first, an order GNU ld rejects unless the plugin groups the archives,
-// so the link proves the group on Linux and MinGW and the ungrouped archives on macOS and MSVC. The archiver is named
-// by its bare name and found on the PATH the step sets, clang's directory first, so every cell resolves a program by
-// name. On Windows the headers reach the staging through a .cmd the recipe copies there and runs by its bare name,
-// found through PATHEXT; elsewhere through a copy.
+// libbase is named before libanswer, whose snx_answer calls into it, so the link resolves only where the plugin
+// groups the archives on GNU ld (Linux, MinGW). The archiver, and on Windows the copied headers.cmd, are named bare, so
+// each resolves through the PATH (and PATHEXT) the step sets.
 SNX.libraries += {
   val headersCmd = baseDirectory.value / "tools" / "headers.cmd"
   NativeLibrary(
@@ -42,13 +38,12 @@ SNX.libraries += {
   )
 }
 
-// On Windows the cold build ran the copied .cmd; elsewhere there is none to run.
-val cmdStep = taskKey[Unit]("assert the .cmd step ran on Windows")
+val cmdStep = taskKey[Unit]("assert headers.cmd ran on Windows: the answer.h it copies is in the staging")
 cmdStep := Def.uncached {
   val log = streams.value.log
   if (scala.util.Properties.isWin) {
-    val ran = (target.value / "snx" / "vendored" / "main" * "*" / "bin" / "headers.cmd").get()
-    assert(ran.nonEmpty, "the recipe's .cmd was not copied into the staging")
-    log.info(s"snx vendored/command: the .cmd step ran from ${ran.mkString}")
-  } else log.info("snx vendored/command: the .cmd step is Windows-only; skipped on this host")
+    val written = (target.value / "snx" / "vendored" / "main" * "*" / "include" / "answer.h").get()
+    assert(written.nonEmpty, "headers.cmd copied no answer.h into the staging")
+    log.info(s"snx vendored/command: headers.cmd copied ${written.mkString}")
+  } else log.info("snx vendored/command: headers.cmd runs on Windows only; skipped on this host")
 }

@@ -14,7 +14,7 @@ SNX.libraries ++= Seq(
   NativeLibrary("nested", Vendored.local("a/b").cmake("nested"))
 )
 
-// A local repository whose tag v1 returns 42; offline, and with signing forced off.
+// Signing is forced off, so a global signing configuration needs no key.
 val setupRepo = taskKey[Unit]("create a local git repo whose tag v1 returns 42")
 setupRepo := {
   val repo = target.value / "answer-repo"

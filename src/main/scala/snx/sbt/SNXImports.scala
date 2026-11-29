@@ -92,9 +92,7 @@ object SNXImports:
   val Matching: snx.sbt.Matching.type = snx.sbt.Matching
 
   extension (context: StringContext)
-    /** One [[snx.sbt.Argument Argument]] of text and files, `arg"CFLAGS=-include $header"`: each `File` keyed by its
-      * content, as a lone `File` argument is.
-      */
+    /** An [[snx.sbt.Argument Argument]] joining text and files into one token, `arg"-I$include"`. */
     def arg(values: (String | File | snx.sbt.Argument)*): snx.sbt.Argument = snx.sbt.Argument.interpolate(context, values)
 
   val NativeClassifier: snx.sbt.NativeClassifier.type = snx.sbt.NativeClassifier

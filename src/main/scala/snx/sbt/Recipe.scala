@@ -20,21 +20,18 @@ package snx.sbt
 import java.io.File
 
 /** How a `command` build makes its library: the [[Step]]s the plugin runs, in order, and the files they leave to link.
-  * The build cache keys on the recipe itself, so a change to any step, argument, environment value or output is a
-  * cache miss, wherever the code that computed it lives. Each setter returns a new value: [[libraries]] and
-  * [[includes]] add to the outputs named before them, so helpers of one recipe each contribute theirs.
+  * Immutable: each setter returns a new recipe.
   */
 final class Recipe private (
   private[sbt] val steps: Seq[Step],
   private[sbt] val libraryFiles: Seq[File | Matching],
   private[sbt] val includeDirectories: Seq[File | Matching]):
 
-  /** The built libraries to link, in this order - static archives, objects, or shared libraries per the build's
+  /** The built libraries to link, in this order - static archives, objects or shared libraries per the build's
     * [[Linkage]] - each under the staging directory; a [[Matching]] contributes the files it matches once the steps
-    * have run, in its own order. Two or more static archives link as one group on Linux and MinGW (`--start-group` ...
-    * `--end-group`), so references between them resolve whatever their order; ld64 and MSVC resolve archives without
-    * regard to order. Order still decides which of two archives defining one symbol supplies it. A library a step did
-    * not write, or a `Matching` that matches nothing, fails the build. Each call adds to the libraries named before it.
+    * have run, in its own order. References between static archives resolve whatever their order, on every toolchain;
+    * the order decides which of two archives defining one symbol supplies it. A library no step wrote, or a `Matching`
+    * that matches nothing, fails the build. Each call adds to the libraries named before it.
     */
   def libraries(outputs: (File | Matching)*): Recipe = new Recipe(steps, libraryFiles ++ outputs, includeDirectories)
 
@@ -44,7 +41,6 @@ final class Recipe private (
   def includes(directories: (File | Matching)*): Recipe = new Recipe(steps, libraryFiles, includeDirectories ++ directories)
 end Recipe
 
-/** Factory for [[Recipe]]. */
 object Recipe:
 
   /** A recipe running `steps` in order, yielding no libraries until [[Recipe.libraries]] names them. */
@@ -60,7 +56,6 @@ final class Argument private[sbt] (private[sbt] val parts: Seq[Argument.Part]):
   // value of its own, and `arg"..."` is the form that joins it.
   override def toString: String = Argument.marker
 
-/** Parts of an [[Argument]]. */
 object Argument:
   private[sbt] enum Part derives CanEqual:
     case Text(value: String)
@@ -95,23 +90,20 @@ end Argument
   */
 final class Matching private (private[sbt] val directory: File, private[sbt] val pattern: String)
 
-/** Factory for [[Matching]]. */
 object Matching:
 
-  /** The paths under `directory` that `pattern` matches. */
   def apply(directory: File, pattern: String): Matching = new Matching(directory, pattern)
 
 /** One action of a [[Recipe]]. A path a step writes lies under the build's staging directory. */
 sealed trait Step
 
-/** The [[Step]] factories. */
 object Step:
 
   /** A program and its arguments, run in the staging directory unless [[Run.in]] names another, with the inherited
     * environment plus any [[Run.env]] values. A program named without a directory is found on the `PATH` (and on
     * Windows the `PATHEXT`) the step runs with, its own `env` over the inherited one, and that file is keyed by its
     * content; the step runs that file. A program outside the build is hashed again when its size or modification time
-    * changes, or on Linux and macOS its change time or file key; every other file the recipe names is hashed on every
+    * changes, or, on Linux and macOS, its change time or inode; every other file the recipe names is hashed on every
     * build.
     *
     * A path written in text - a `String` argument, a `String` part of an [[Argument]], a `String` environment value -
@@ -152,12 +144,9 @@ object Step:
     */
   final class Copy private[sbt] (private[sbt] val from: File, private[sbt] val to: File) extends Step
 
-  /** Run `program` with `arguments`; [[Run]] says what of each is keyed, and that a path written in text is keyed as
-    * text.
-    */
+  /** Run `program` with `arguments`; [[Run]] says how each is keyed. */
   def run(program: String | File, arguments: (String | File | Argument | Matching)*): Run =
     new Run(program, arguments, None, Seq.empty)
 
-  /** Copy `from` to `to`. */
   def copy(from: File, to: File): Copy = new Copy(from, to)
 end Step

@@ -38,16 +38,14 @@ import snx.NativeRuntime
 import snx.NativeRuntime.*
 import snx.SNXError
 
-/** What a `command` build's [[Recipe]] is computed from: where the source will be, the staging directory its outputs go
-  * under, the resolved [[snx.NativeRuntime NativeRuntime]], the requested [[Linkage]] (a `Dynamic` request builds a
-  * shared library, a `Static` one an archive), the Scala Native build [[scala.scalanative.build.Mode Mode]], the C and
-  * C++ compilers the Scala Native link uses, and a job count for a parallel build (`arg"-j${context.jobs}"`), the
-  * host's processors when the step runs and keyed as `${jobs}`, so hosts with different processor counts share an
-  * archive.
+/** What a `command` build's [[Recipe]] is computed from. The recipe is computed and keyed on every build before the
+  * source is fetched, so it names paths under `source` and `staging` without reading either; a recipe that differs
+  * once the source is present fails the build with [[snx.SNXError$.RecipeChanged RecipeChanged]].
   *
-  * The recipe is computed on every build and keyed before the source is fetched, so it names paths in the source and
-  * the staging directory without reading either; a recipe that differs once the source is present fails the build
-  * with [[snx.SNXError$.RecipeChanged RecipeChanged]], on every attempt.
+  * @param linkage `Dynamic` builds a shared library, `Static` an archive
+  * @param clang the C compiler the Scala Native link uses; `clangPP` is the C++ one
+  * @param jobs the host's processor count when the step runs, written `arg"-j${ctx.jobs}"`; keyed as `${jobs}`, so
+  *   hosts with different counts share an archive
   */
 final case class BuildContext(
   source: File,
@@ -59,7 +57,6 @@ final case class BuildContext(
   clangPP: File,
   jobs: Argument)
 
-// The outputs of a backend build: the library files to link and the header directories to expose (`-I`).
 final private[sbt] case class Artefacts(libraries: Seq[File], includes: Seq[File]) derives CanEqual
 
 private[sbt] object Artefacts:
@@ -70,8 +67,8 @@ sealed private[sbt] trait Backend:
 
   def build(context: BuildContext, vendoring: Backend.Vendoring, log: Logger): Artefacts
 
-  // The backend's contribution to the per-library cache key for `context` - its resolved configuration, so a config
-  // change invalidates the cached archive. Computed on every build, before the source is fetched.
+  // The backend's part of the library's cache key. Computed on every build before the source is fetched, so it reads
+  // neither the source nor the staging.
   def cacheKey(context: BuildContext, vendoring: Backend.Vendoring): Seq[String]
 
 private[sbt] object Backend:
@@ -211,8 +208,6 @@ private[sbt] object Backend:
   // sequences (`\U`, ...) and aborts configure; forward slashes are accepted on every platform.
   private def cmakePath(file: File): String = file.getAbsolutePath.nn.replace('\\', '/')
 
-  // A `command` build: the plugin runs the steps of the Recipe `recipe` computes, so the recipe - data, computed on
-  // every build - is the cache identity, not the function that computed it.
   final case class Command(recipe: BuildContext => Recipe) extends Backend:
     def build(context: BuildContext, vendoring: Vendoring, log: Logger): Artefacts =
       execute(computed(context, vendoring), context, vendoring, log)
@@ -240,8 +235,7 @@ private[sbt] object Backend:
   private[sbt] def recipeKey(recipe: Recipe, context: BuildContext, vendoring: Vendoring): Seq[String] =
     recipeKey(recipe, context, vendoring, programDigests, stamp)
 
-  // As above, with the programs' kept digests and the stamp a platform gives, so the rules the memo rests on can be
-  // exercised with the fields another platform keeps.
+  // With the program digests and the stamp function given, so a test can apply another platform's stamp fields.
   private[sbt] def recipeKey(
     recipe: Recipe,
     context: BuildContext,
@@ -252,7 +246,8 @@ private[sbt] object Backend:
     recipe.steps.flatMap {
       case run: Step.Run =>
         val directory = run.directory.getOrElse(context.staging)
-        // Keyed first, so a directory the step cannot run in is refused before its program is resolved against it.
+        // Keyed before the program, so an Argument in the run directory is refused naming the directory, not the
+        // program path resolved against it.
         val in = run.directory.map(dir => s"in=${key.place(dir)}")
         Seq("run", s"program=${key.program(run, directory)}") ++
           run.arguments.map(argument => s"argument=${key.argument(argument)}") ++
@@ -571,12 +566,8 @@ private[sbt] object Backend:
     val literal = if fixed.size == segments.size then fixed.dropRight(1) else fixed
     literal.foldLeft(directory)((path, segment) => path.resolve(segment).nn)
 
-  // The files (or directories) under `directory` whose relative path, with `/` separators, matches `pattern`, sorted.
-  // The walk starts below the pattern's literal leading segments, which may name a hidden directory, and enters no
-  // hidden directory beneath them, nor any of sbt's `targets` beneath them unless the start lies inside one - the rule
-  // a directory's digest keeps, so a Matching over the project neither keys nor passes the build's outputs. Matching is
-  // by case on every platform, so one pattern matches alike on every host. Links are followed, a cycle entered once,
-  // and a failure to read a directory is handed to `unreadable`.
+  // The files (or directories) `pattern` matches under `directory`, sorted by relative path and walked by the rules
+  // `Matching` documents, which a directory's digest keeps too; a failure to read a directory goes to `unreadable`.
   private[sbt] def matched(
     pattern: Matching,
     directory: File,
@@ -637,10 +628,7 @@ private[sbt] object Backend:
       case Nil                       => ""
     translate(pattern.toList).r
 
-  // Run `recipe` for `context`: every path a step writes and every output is refused unless it lies under the staging
-  // directory, before any step runs; the steps run in order, each failing the build on a non-zero exit, a program that
-  // cannot be found or started, a directory that cannot be made, or a copy that fails; and a named library or include
-  // directory a step did not write, or a Matching that matches nothing, fails the build. Each failure names the library.
+  // Runs `recipe` for `context`; every write and output outside the staging is refused before any step runs.
   private[sbt] def execute(recipe: Recipe, context: BuildContext, vendoring: Vendoring, log: Logger): Artefacts =
     def failed(message: String): Nothing =
       fail(SNXError.CommandBuildFailed(s"snx: vendored library '${vendoring.library}': $message"))

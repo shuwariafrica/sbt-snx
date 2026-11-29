@@ -35,7 +35,7 @@ class SurfaceSuite extends munit.FunSuite:
     val errors = messages(typeCheckErrors("""Step.run("cc", 1)"""))
     assert(clue(errors).contains("Found:    (1 : Int)"))
 
-  test("a token is no longer accepted"):
+  test("command takes only a recipe function"):
     val errors = messages(typeCheckErrors("""Vendored.local("x").command("answer-1")"""))
     assert(clue(errors).contains("Found:    (\"answer-1\" : String)"))
 
@@ -43,7 +43,7 @@ class SurfaceSuite extends munit.FunSuite:
     val errors = messages(typeCheckErrors("""(c: BuildContext) => c.log"""))
     assert(clue(errors).contains("value log is not a member of"))
 
-  test("Artefacts is not the surface any more"):
+  test("Artefacts is not accessible to a build"):
     val errors = messages(typeCheckErrors("""snx.sbt.Artefacts(Seq.empty, Seq.empty)"""))
     assert(clue(errors).contains("cannot be accessed"))
 
@@ -60,7 +60,6 @@ class SurfaceSuite extends munit.FunSuite:
     assert(clue(errors).contains("missing argument"))
 
   test("the README's recipe compiles as written"):
-    // The README's example, its `repository` and `commit` given values.
     val errors = typeCheckErrors("""
       import sbt.io.syntax.*
       val repository = "https://github.com/P-H-C/phc-winner-argon2.git"

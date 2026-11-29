@@ -130,18 +130,12 @@ sealed trait Origin derives CanEqual:
     new Vendored.CMake(this, Backend.CMake(targets, PartialFunction.empty, ".", None), PartialFunction.empty)
 
   /** Build by running the [[Recipe]] `recipe` computes for each build's [[BuildContext]] - a Makefile, autotools or
-    * hand-rolled compile CMake does not cover, on any toolchain, MinGW included. The plugin runs the recipe's steps and
-    * links the libraries it names, in the order named.
+    * hand-rolled compile CMake does not cover, on any toolchain, MinGW included.
     *
-    * The cache keys on the recipe the function returns, not on the function: any change to a step, an argument, an
-    * environment value, an output, or the content of a file or directory passed as a `File`, an `arg` part or a
-    * `Matching` - anywhere but this library's own source and staging - rebuilds the library, wherever the code
-    * computing it lives. A path written in text is keyed as text; pass a file or directory whose content the build
-    * depends on as a `File`, an `arg` part or a `Matching` ([[Step$.Run Step.Run]] says what each keys). Not keyed:
-    * what a file refers to inside its content (a response file, a header's includes, a Makefile's); what a program
-    * reads by a path it computes itself; the programs it starts; and the inherited environment beyond the variables
-    * the toolchain identity keys. `recipe` runs on every build, so it computes and returns a value and does nothing
-    * else.
+    * The cache keys on the recipe the function returns, not on the function, wherever the code computing it lives;
+    * [[Step$.Run Step.Run]] says how each value in it is keyed. Not keyed: the programs a step's program starts in
+    * turn, and the inherited environment beyond the variables the toolchain identity keys. `recipe` runs on every
+    * build and does nothing but return a value; [[BuildContext]] says what it may read.
     */
   def command(recipe: BuildContext => Recipe): Vendored =
     new Vendored(this, Backend.Command(recipe), PartialFunction.empty)
