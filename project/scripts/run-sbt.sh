@@ -35,6 +35,8 @@ main() {
   mkdir -p "${HOME}/.cache/coursier" "${HOME}/.cache/sbt"
   local docker_args=(
     --rm
+    # An init as PID 1 reaps orphaned processes, as a host's does; without one a killed orphan stays a zombie.
+    --init
     --user "${uid}:${gid}"
     -v "${PWD}:${PWD}"
     -v "${HOME}/.cache/coursier:${HOME}/.cache/coursier"

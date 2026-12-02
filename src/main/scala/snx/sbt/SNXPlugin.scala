@@ -527,7 +527,7 @@ object SNXPlugin extends AutoPlugin:
       val command = binary.getAbsolutePath.nn +: arguments
       val log = streams.value.log
       log.info(command.mkString("running ", " ", ""))
-      val exitCode = scala.sys.process.Process(command, baseDirectory.value, (run / envVars).value.toSeq*).!
+      val exitCode = Subprocess.run(command, Some(baseDirectory.value), (run / envVars).value.toSeq, Subprocess.Output.Console)
       if exitCode != 0 then fail(SNXError.RunFailed(s"Nonzero exit code from ${binary.getName}: $exitCode"))
     }.evaluated,
     runMain := Def.inputTask {
@@ -983,7 +983,8 @@ object SNXPlugin extends AutoPlugin:
   // repack `git fetch` would otherwise start serves nothing and outlives the call that triggered it.
   private def git(cwd: Option[File], arguments: String*): Unit =
     val command = Seq("git", "-c", "gc.auto=0", "-c", "maintenance.auto=false") ++ arguments
-    if Process(command, cwd).! != 0 then fail(SNXError.FetchFailed(s"snx: ${command.mkString(" ")} failed"))
+    if Subprocess.run(command, cwd, Seq.empty, Subprocess.Output.Console) != 0 then
+      fail(SNXError.FetchFailed(s"snx: ${command.mkString(" ")} failed"))
 
   // Create `directory` with `build` unless a completed one is there. Completion is the marker written after `build`
   // returns, never the directory's existence: a fetch that failed or was interrupted, or a delete that could not

@@ -29,8 +29,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 import scala.scalanative.build.Mode
-import scala.sys.process.Process
-import scala.sys.process.ProcessLogger
 import scala.util.Try
 
 import snx.ABI
@@ -667,7 +665,7 @@ private[sbt] object Backend:
           case (name, value: Argument) => name -> render(value)
         }
         val exit =
-          try Process(command, Some(directory), environment*).!(ProcessLogger(line => log.info(line), line => log.warn(line)))
+          try Subprocess.run(command, Some(directory), environment, Subprocess.Output.Logged(log))
           catch case e: java.io.IOException => failed(s"could not start ${command.mkString(" ")}: ${e.getMessage}")
         if exit != 0 then failed(s"command exited $exit in ${directory.getAbsolutePath}: ${command.mkString(" ")}")
       case copy: Step.Copy =>
@@ -747,5 +745,5 @@ private[sbt] object Backend:
   // CMake writes its warnings to stderr, so stderr is logged at warn; a failure is the exit status, which the caller
   // raises as its own error.
   private def succeeds(environment: Seq[(String, String)], command: Seq[String], log: Logger): Boolean =
-    Process(command, None, environment*).!(ProcessLogger(line => log.info(line), line => log.warn(line))) == 0
+    Subprocess.run(command, None, environment, Subprocess.Output.Logged(log)) == 0
 end Backend
