@@ -3,3 +3,19 @@
 # HEAD), then built it with cmake and linked it.
 > setupRepo
 > run
+
+# A reachable remote without the ref fails naming the ref, rather than trying to fetch a ref it does not have.
+> set answerRef := "v9"
+> expectFetchFailed has no ref
+
+# Offline, a tag builds from the commit it last resolved to here. With the repository moved away and the clone
+# deleted, only the cache can serve the build: a fetch would fail.
+> hideRepo
+> removeClones
+> reload
+> run
+
+# Offline with nothing remembered, as after `clean`, the build fails naming the ref, and says a full SHA needs no network.
+> removeVendored
+> expectFetchFailed could not reach
+> expectFetchFailed pin a full commit SHA, which builds without the network

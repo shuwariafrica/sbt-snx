@@ -232,11 +232,12 @@ SNX.libraries += NativeLibrary(
 `local(directory)` builds a directory under the project (resolved against the project, then the build root);
 `git(uri, ref)` clones a Git repository at a `ref` (a tag, commit, or branch), resolving the ref to its current commit
 and caching on that commit, so moving a branch or force-moving a tag rebuilds - a full commit SHA needs no resolution,
-pin one for a network-free, fully reproducible build. Builds are cached locally, keyed on the source (a `local`
-directory's content hash, or a `git` origin's resolved commit; when the remote is unreachable the cache falls back to
-the ref), the configuration, and the resolved toolchain. Each build of a library has its own directory under
-`target/snx/vendored`, and earlier builds stay there until `clean`. The build runs in a normal toolchain environment,
-so a CMakeLists using `find_package` or a toolchain file behaves as it does standalone.
+pin one for a network-free, fully reproducible build. When the remote cannot be reached, a tag or branch builds from the
+commit it last resolved to in this project, until `clean`. Builds are cached locally, keyed on the source (a `local`
+directory's content hash, or a `git` origin's resolved commit), the configuration, and the resolved toolchain. Each
+build of a library has its own directory under `target/snx/vendored`, and earlier builds stay there until `clean`. The
+build runs in a normal toolchain environment, so a CMakeLists using `find_package` or a toolchain file behaves as it
+does standalone.
 
 `cmake(targets*)` configures the project, builds `targets` (none builds the project's default), installs it into a
 staging prefix, and links **every** library the install writes there, so a multi-library project (brotli installs

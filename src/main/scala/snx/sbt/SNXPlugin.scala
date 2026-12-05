@@ -799,7 +799,7 @@ object SNXPlugin extends AutoPlugin:
           )
         case Origin.Git(uri, ref) =>
           val clones = new File(staging, "clones")
-          val commit = resolveGitCommit(uri, ref, log)
+          val commit = resolveGitCommit(uri, ref, staging, log)
           val name = s"git-${Hash.trimHashString(s"$uri@$commit", 8)}"
           def fetched(): Unit =
             val _ = fetch(uri, commit, clones, log)
@@ -1037,30 +1037,55 @@ object SNXPlugin extends AutoPlugin:
   // Resolve a Git `ref` to the commit it names, so the vendored cache keys on the actual commit rather than a
   // possibly-moving `ref`: a moved branch or force-moved tag then invalidates the archive, and two hosts resolving the
   // same ref agree (cross-machine reproducible). A full commit SHA is immutable and used directly (no network). A tag
-  // or branch is resolved via `git ls-remote`; if that fails (offline, or an unreachable remote) the `ref` is used
-  // as-is, so a warm-cache offline build still succeeds.
-  private def resolveGitCommit(uri: String, ref: String, log: Logger): String =
+  // or branch is resolved via `git ls-remote`, and the commit is remembered under `staging` until `clean`, so a build
+  // that cannot reach the remote takes that commit, which the cache already holds where it was built.
+  private def resolveGitCommit(uri: String, ref: String, staging: File, log: Logger): String =
     if isFullSha(ref) then ref
     else
+      val remembered = new File(new File(staging, "refs"), Hash.trimHashString(s"${uri.length}:$uri${ref.length}:$ref", 16))
+      // A file that does not hold a full SHA, such as one cut short by an interrupted write, remembers nothing.
+      def recalled: Option[String] = Option.when(remembered.isFile)(IO.read(remembered).trim.nn).filter(isFullSha)
       lsRemote(uri, ref) match
-        case Some(commit) => commit
-        case None         =>
-          log.debug(s"snx vendored git: could not resolve '$ref' at '$uri' to a commit (offline?); keying on the ref")
-          ref
+        case LsRemote.Resolved(commit) =>
+          if !recalled.contains(commit) then IO.write(remembered, commit)
+          commit
+        case LsRemote.Missing     => fail(SNXError.FetchFailed(s"snx: '$uri' has no ref '$ref'"))
+        case LsRemote.Unreachable =>
+          recalled match
+            case Some(commit) =>
+              log.info(s"snx vendored git: could not reach '$uri'; building '$ref' at $commit, the commit it last resolved to")
+              commit
+            case None =>
+              fail(
+                SNXError.FetchFailed(
+                  s"snx: could not reach '$uri' to resolve '$ref' to a commit, and no build here has resolved it since the " +
+                    "last clean; build once with the remote reachable, or pin a full commit SHA, which builds without the network"))
 
   // Whether `ref` is a full (SHA-1 or SHA-256) commit hash - an immutable identity needing no remote resolution.
   private[sbt] def isFullSha(ref: String): Boolean =
     (ref.length == 40 || ref.length == 64) && ref.forall(char => (char >= '0' && char <= '9') || (char >= 'a' && char <= 'f'))
 
+  // What `git ls-remote` says of a ref. Unreachable is git not running or exiting non-zero; a remote it reached exits
+  // zero whether or not it has the ref.
+  private enum LsRemote derives CanEqual:
+    case Resolved(commit: String)
+    case Missing, Unreachable
+
   // The commit a `ref` names on `uri` via `git ls-remote`, preferring an annotated tag's peeled commit (`<ref>^{}`).
-  // None when the command fails or matches nothing (a bare or unknown ref, or an unreachable remote).
-  private def lsRemote(uri: String, ref: String): Option[String] =
+  private def lsRemote(uri: String, ref: String): LsRemote =
     scala.util
       .Try(scala.sys.process.Process(Seq("git", "ls-remote", uri, ref)).!!)
-      .toOption
-      .flatMap: output =>
-        val lines = output.linesIterator.map(_.trim.nn).filter(_.nonEmpty).toSeq
-        lines.find(_.endsWith("^{}")).orElse(lines.headOption).flatMap(_.split("\\s").nn.headOption).filter(_.nonEmpty)
+      .fold(
+        _ => LsRemote.Unreachable,
+        output =>
+          val lines = output.linesIterator.map(_.trim.nn).filter(_.nonEmpty).toSeq
+          lines
+            .find(_.endsWith("^{}"))
+            .orElse(lines.headOption)
+            .flatMap(_.split("\\s").nn.headOption)
+            .filter(_.nonEmpty)
+            .fold(LsRemote.Missing)(LsRemote.Resolved(_))
+      )
 
   // A filesystem-safe staging label for a vendored origin.
   private def slug(value: String): String = value.replaceAll("[^A-Za-z0-9]+", "-").nn

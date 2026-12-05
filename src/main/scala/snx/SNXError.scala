@@ -68,7 +68,10 @@ object SNXError:
     */
   final case class InputHoldsStaging(message: String) extends SNXError(message)
 
-  /** A vendored Git source that could not be fetched: a `git` invocation that failed against its repository or ref. */
+  /** A vendored Git source that could not be fetched: a ref its repository does not have, a tag or branch that could
+    * not be resolved because the repository was unreachable and no build had resolved it since the last `clean`, or a
+    * `git` invocation that failed against its repository or ref.
+    */
   final case class FetchFailed(message: String) extends SNXError(message)
 
   /** A vendored directory the plugin must replace - an incomplete Git clone, a library's build staging - that could not
