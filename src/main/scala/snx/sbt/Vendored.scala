@@ -81,8 +81,9 @@ object Vendored:
 
   /** Built from a Git repository `uri` at `ref` - a tag, branch, or commit. The build is cached on the commit the ref
     * resolves to, so moving a branch or force-moving a tag rebuilds; a full commit SHA resolves without a network
-    * call. Only the referenced tree is fetched, and a backend is handed the checked-out sources alone - the repository
-    * itself is staged outside the directory it receives.
+    * call, and when the repository cannot be reached a tag or branch builds from the commit it last resolved to here,
+    * until `clean`. Only the referenced tree is fetched, and a backend is handed the checked-out sources alone - the
+    * repository itself is staged outside the directory it receives.
     */
   def git(uri: String, ref: String): Origin = Origin.Git(uri, ref)
 
