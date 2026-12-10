@@ -2,7 +2,7 @@
 # Run sbt on the host, or inside a Docker dev image when DOCKER_IMAGE is set, so the per-OS CI matrix
 # (glibc/musl Linux containers; host macOS/Windows) is one reproducible command for CI and local use:
 #
-#   DOCKER_IMAGE=shuwariafrica/alpine-jdk:21 \
+#   DOCKER_IMAGE=shuwariafrica/alpine-jdk:25 \
 #     SNX_EXPECT_CLASSIFIER=linux-x86_64 SNX_EXPECT_OS=linux SNX_EXPECT_ENV=musl \
 #     ./project/scripts/run-sbt.sh -batch "scripted platform/detect"
 #
