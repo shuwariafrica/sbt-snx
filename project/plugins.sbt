@@ -1,4 +1,4 @@
-addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.16.0")
+addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.17.0")
 addSbtPlugin("africa.shuwari" % "sbt-version" % "0.11.0")
 addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
 addSbtPlugin("com.github.sbt" % "sbt-header" % "5.11.0")
