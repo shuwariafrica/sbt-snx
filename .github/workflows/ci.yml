@@ -292,15 +292,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Mint Release Bot Token
-        id: release-bot
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
-          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
       - name: Publish GitHub Release
         env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPOSITORY: ${{ github.repository }}
         run: |
