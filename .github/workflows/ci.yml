@@ -78,6 +78,10 @@ jobs:
           distribution: microsoft
           java-version: ${{ env.JDK_VERSION }}
           check-latest: true
+      - name: "[Windows] Stand in for unzip"
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip >/dev/null || cygpath -w "${GITHUB_WORKSPACE}/project/scripts/windows" >>"${GITHUB_PATH}"
       - name: "[host] Set up sbt"
         if: ${{ !matrix.dockerImage }}
         uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
@@ -203,7 +207,7 @@ jobs:
         # The container runs as root over a checkout the runner's user owns, which git refuses as dubious ownership;
         # safe.directory given with -c is protected configuration, so it admits this one command and nothing else.
         run: |
-          for script in release project/scripts/run-sbt.sh project/scripts/host-facts.sh; do
+          for script in release project/scripts/run-sbt.sh project/scripts/host-facts.sh project/scripts/windows/unzip; do
             mode=$(git -c safe.directory="${GITHUB_WORKSPACE}" ls-files --stage -- "${script}" | cut -d ' ' -f 1)
             if [[ "${mode}" != 100755 ]]; then
               printf '::error::%s is committed as %s; make it executable with: git update-index --chmod=+x %s\n' "${script}" "${mode:-untracked}" "${script}"
@@ -211,7 +215,7 @@ jobs:
             fi
           done
 
-  # The repository's own shell: the workflows' run blocks, release, run-sbt.sh and host-facts.sh. actionlint calls
+  # The repository's own shell: the workflows' run blocks and its scripts. actionlint calls
   # ShellCheck with --norc, so the .shellcheckrc baseline reaches the run blocks only through SHELLCHECK_OPTS. The
   # actionlint image has no git, so actionlint is named its configuration, and the image's own user cannot write the
   # runner's work directory.
@@ -232,7 +236,7 @@ jobs:
           SHELLCHECK_OPTS: --enable=all
         run: actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml
       - name: Lint scripts
-        run: shellcheck release project/scripts/run-sbt.sh project/scripts/host-facts.sh
+        run: shellcheck release project/scripts/run-sbt.sh project/scripts/host-facts.sh project/scripts/windows/unzip
 
   format:
     name: format / scripts
@@ -245,7 +249,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check script formatting
-        run: shfmt -d release project/scripts/run-sbt.sh project/scripts/host-facts.sh
+        run: shfmt -d release project/scripts/run-sbt.sh project/scripts/host-facts.sh project/scripts/windows/unzip
 
   publish:
     name: publish
